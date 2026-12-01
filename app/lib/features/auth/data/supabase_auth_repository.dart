@@ -40,9 +40,9 @@ class SupabaseAuthRepository implements AuthRepository {
         final response =
             await _client.auth.signUp(email: email, password: password);
         // Supabase does NOT throw when email confirmation is pending —
-        // it returns a user with a NULL session. M1 treats sign-up as
-        // successful only when a live session comes back (founder
-        // decision, M1): never navigate into the app unauthenticated.
+        // it returns a user with a NULL session. Sign-up succeeds only
+        // when a live session comes back (founder decision, M1): never
+        // navigate into the app unauthenticated.
         if (response.session == null) {
           throw const AuthFailure(
             'Your account was created, but we couldn\'t sign you in '
@@ -54,17 +54,20 @@ class SupabaseAuthRepository implements AuthRepository {
 
   @override
   Future<void> signIn({required String email, required String password}) =>
-      _guard(
-        () => _client.auth
-            .signInWithPassword(email: email, password: password),
-      );
+      _guard(() async {
+        await _client.auth
+            .signInWithPassword(email: email, password: password);
+      });
 
   @override
-  Future<void> signOut() => _guard(() => _client.auth.signOut());
+  Future<void> signOut() => _guard(() async {
+        await _client.auth.signOut();
+      });
 
   @override
-  Future<void> requestPasswordReset(String email) =>
-      _guard(() => _client.auth.resetPasswordForEmail(email));
+  Future<void> requestPasswordReset(String email) => _guard(() async {
+        await _client.auth.resetPasswordForEmail(email);
+      });
 
   @override
   Future<void> confirmPasswordReset({
@@ -81,10 +84,20 @@ class SupabaseAuthRepository implements AuthRepository {
         await _client.auth.updateUser(UserAttributes(password: newPassword));
       });
 
+  @override
+  Future<void> updatePassword(String newPassword) => _guard(() async {
+        await _client.auth.updateUser(UserAttributes(password: newPassword));
+      });
+
+  @override
+  Future<void> changeEmail(String newEmail) => _guard(() async {
+        await _client.auth.updateUser(UserAttributes(email: newEmail));
+      });
+
   /// Runs [action], translating SDK exceptions into user-safe
   /// [AuthFailure]s. Raw messages never reach the UI. Domain failures
   /// thrown inside pass through untouched.
-  Future<void> _guard(Future<Object?> Function() action) async {
+  Future<void> _guard(Future<void> Function() action) async {
     try {
       await action();
     } on AuthFailure {

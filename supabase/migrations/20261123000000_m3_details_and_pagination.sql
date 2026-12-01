@@ -1,0 +1,9 @@
+-- M3 drop 1 (applied live via Supabase MCP 2026-11-23):
+-- games: +description, +screenshots jsonb, +trailer_url, +website,
+--        +flags text[], +details_refreshed_at
+-- home_feed(section, page_size default 40, page_offset default 0) —
+--   paginated, returns flags; old 1-arg signature dropped.
+-- New edge function: game-details (lazy RAWG enrichment, 30-day cache).
+-- Drop 2a addendum (applied live): games +igdb_id +status_checked_at;
+-- new edge function enrich-status (IGDB alpha/beta/early-access via
+-- Twitch OAuth, Steam appdetails demo flag); cron daily 10:05 UTC.

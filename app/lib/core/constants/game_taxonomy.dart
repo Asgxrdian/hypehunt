@@ -38,3 +38,19 @@ const kPlatforms = <TaxonomyEntry>[
   TaxonomyEntry('nintendo-switch', 'Nintendo Switch'),
   TaxonomyEntry('mobile', 'Mobile'),
 ];
+
+/// Human label for any stored slug; falls back to a cleaned-up slug so
+/// unknown values (e.g. a new RAWG genre) never render as raw slugs.
+String labelForSlug(String slug) {
+  for (final e in kGenres) {
+    if (e.slug == slug) return e.label;
+  }
+  for (final e in kPlatforms) {
+    if (e.slug == slug) return e.label;
+  }
+  return slug
+      .split('-')
+      .where((w) => w.isNotEmpty)
+      .map((w) => '${w[0].toUpperCase()}${w.substring(1)}')
+      .join(' ');
+}

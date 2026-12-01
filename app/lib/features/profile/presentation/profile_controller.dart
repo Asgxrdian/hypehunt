@@ -36,6 +36,7 @@ class ProfileController extends AutoDisposeAsyncNotifier<ProfileData> {
   Future<bool> savePreferences({
     required List<String> favoriteGenres,
     required List<String> favoritePlatforms,
+    required String region,
   }) async {
     final previous = state.valueOrNull;
     state = const AsyncLoading();
@@ -43,12 +44,14 @@ class ProfileController extends AutoDisposeAsyncNotifier<ProfileData> {
       await ref.read(profileRepositoryProvider).updatePreferences(
             favoriteGenres: favoriteGenres,
             favoritePlatforms: favoritePlatforms,
+            region: region,
           );
       state = AsyncData(
         (previous ?? await future).copyWith(
           preferences: UserPreferences(
             favoriteGenres: favoriteGenres,
             favoritePlatforms: favoritePlatforms,
+            region: region,
           ),
         ),
       );

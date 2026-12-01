@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/constants/game_taxonomy.dart';
 
 /// Tap-to-toggle chip grid over a taxonomy. Reused by onboarding and by
-/// the profile's Edit preferences (M1 spec §5).
+/// the profile's Edit preferences.
 class PreferenceChipGrid extends StatelessWidget {
   const PreferenceChipGrid({
     super.key,

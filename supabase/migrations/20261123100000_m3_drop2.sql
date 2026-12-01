@@ -1,0 +1,5 @@
+-- M3 drop 2 (applied live via Supabase MCP 2026-11-23):
+-- home_feed reordered: 'new' newest-first, 'upcoming' soonest-first
+--   (dates primary, taste match as tiebreak; deals unchanged).
+-- refresh-catalog v9: price pass 250/day, normalized-title matching.
+-- New edge function: search-games (catalog ilike + RAWG search upsert).

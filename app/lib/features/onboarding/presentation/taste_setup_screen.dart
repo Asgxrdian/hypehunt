@@ -1,14 +1,19 @@
+import 'dart:io' show Platform;
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/constants/game_taxonomy.dart';
+import '../../../core/constants/regions.dart';
 import '../../profile/presentation/profile_controller.dart';
 import 'preference_chip_grid.dart';
 
-/// Two-step taste picker. Serves both post-signup onboarding
-/// (isEditing: false — skippable, lands on /home) and the profile's
-/// Edit preferences (isEditing: true — pops back on save).
+/// Three-step taste picker: genres → platforms → region. Serves both
+/// post-signup onboarding (skippable, lands on /home) and the profile's
+/// Edit preferences (pops back on save). Region pre-selects from the
+/// device locale so most users just tap Finish.
 class TasteSetupScreen extends ConsumerStatefulWidget {
   const TasteSetupScreen({super.key, this.isEditing = false});
 
@@ -21,14 +26,23 @@ class TasteSetupScreen extends ConsumerStatefulWidget {
 class _TasteSetupScreenState extends ConsumerState<TasteSetupScreen> {
   final Set<String> _genres = {};
   final Set<String> _platforms = {};
+  late String _region;
   int _step = 0;
   bool _prefilled = false;
   bool _saving = false;
 
-  void _prefillFrom(List<String> genres, List<String> platforms) {
+  @override
+  void initState() {
+    super.initState();
+    _region = kIsWeb ? 'US' : regionFromLocale(Platform.localeName);
+  }
+
+  void _prefillFrom(
+      List<String> genres, List<String> platforms, String region) {
     if (_prefilled) return;
     _genres.addAll(genres);
     _platforms.addAll(platforms);
+    if (widget.isEditing) _region = region;
     _prefilled = true;
   }
 
@@ -46,6 +60,7 @@ class _TasteSetupScreenState extends ConsumerState<TasteSetupScreen> {
         .savePreferences(
           favoriteGenres: _genres.toList(),
           favoritePlatforms: _platforms.toList(),
+          region: _region,
         );
     if (!mounted) return;
     setState(() => _saving = false);
@@ -66,26 +81,32 @@ class _TasteSetupScreenState extends ConsumerState<TasteSetupScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final profile = ref.watch(profileControllerProvider);
-
-    // Pre-fill from existing preferences once loaded (empty for a
-    // fresh account, populated when editing).
     profile.whenData(
       (data) => _prefillFrom(
         data.preferences.favoriteGenres,
         data.preferences.favoritePlatforms,
+        data.preferences.region,
       ),
     );
 
-    final isGenreStep = _step == 0;
+    final titles = [
+      'What do you like to play?',
+      'Where do you play?',
+      'Where do you game from?',
+    ];
+    final subtitles = [
+      'Pick as many as you want — 3 to 5 works great.',
+      'We\'ll emphasize games for your platforms.',
+      'Sets your prices and currency. You can change it any time.',
+    ];
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.isEditing ? 'Edit preferences' : 'Step ${_step + 1} of 2'),
-        leading: isGenreStep
-            ? (widget.isEditing
-                ? BackButton(onPressed: _leave)
-                : null)
-            : BackButton(onPressed: () => setState(() => _step = 0)),
+        title: Text(
+            widget.isEditing ? 'Edit preferences' : 'Step ${_step + 1} of 3'),
+        leading: _step == 0
+            ? (widget.isEditing ? BackButton(onPressed: _leave) : null)
+            : BackButton(onPressed: () => setState(() => _step -= 1)),
         automaticallyImplyLeading: false,
         actions: [
           if (!widget.isEditing)
@@ -103,35 +124,55 @@ class _TasteSetupScreenState extends ConsumerState<TasteSetupScreen> {
             children: [
               const SizedBox(height: 8),
               Text(
-                isGenreStep ? 'What do you like to play?' : 'Where do you play?',
+                titles[_step],
                 style: theme.textTheme.headlineSmall
                     ?.copyWith(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 8),
-              Text(
-                isGenreStep
-                    ? 'Pick as many as you want — 3 to 5 works great.'
-                    : 'We\'ll emphasize games for your platforms.',
-                style: theme.textTheme.bodyMedium,
-              ),
+              Text(subtitles[_step], style: theme.textTheme.bodyMedium),
               const SizedBox(height: 24),
-              PreferenceChipGrid(
-                entries: isGenreStep ? kGenres : kPlatforms,
-                selected: isGenreStep ? _genres : _platforms,
-                onToggle: (slug) => setState(() {
-                  final target = isGenreStep ? _genres : _platforms;
-                  target.contains(slug)
-                      ? target.remove(slug)
-                      : target.add(slug);
-                }),
-              ),
+              if (_step == 0)
+                PreferenceChipGrid(
+                  entries: kGenres,
+                  selected: _genres,
+                  onToggle: (slug) => setState(() {
+                    _genres.contains(slug)
+                        ? _genres.remove(slug)
+                        : _genres.add(slug);
+                  }),
+                )
+              else if (_step == 1)
+                PreferenceChipGrid(
+                  entries: kPlatforms,
+                  selected: _platforms,
+                  onToggle: (slug) => setState(() {
+                    _platforms.contains(slug)
+                        ? _platforms.remove(slug)
+                        : _platforms.add(slug);
+                  }),
+                )
+              else
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final r in kRegions)
+                      ChoiceChip(
+                        key: ValueKey('region-${r.code}'),
+                        label: Text('${r.flag} ${r.label}'),
+                        selected: _region == r.code,
+                        onSelected: (_) =>
+                            setState(() => _region = r.code),
+                      ),
+                  ],
+                ),
               const SizedBox(height: 32),
               FilledButton(
                 key: const ValueKey('primary-button'),
                 onPressed: _saving
                     ? null
-                    : isGenreStep
-                        ? () => setState(() => _step = 1)
+                    : _step < 2
+                        ? () => setState(() => _step += 1)
                         : _finish,
                 style: FilledButton.styleFrom(
                   minimumSize: const Size.fromHeight(52),
@@ -142,7 +183,7 @@ class _TasteSetupScreenState extends ConsumerState<TasteSetupScreen> {
                         width: 22,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : Text(isGenreStep
+                    : Text(_step < 2
                         ? 'Continue'
                         : widget.isEditing
                             ? 'Save'

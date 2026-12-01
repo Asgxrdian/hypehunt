@@ -13,5 +13,6 @@ abstract interface class ProfileRepository {
   Future<void> updatePreferences({
     required List<String> favoriteGenres,
     required List<String> favoritePlatforms,
+    required String region,
   });
 }

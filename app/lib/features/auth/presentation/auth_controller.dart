@@ -51,6 +51,26 @@ class AuthController extends AutoDisposeAsyncNotifier<void> {
             code: code.trim(),
             newPassword: newPassword,
           ));
+
+  /// Returns an error message, or null on success (used by dialogs).
+  Future<String?> updatePassword(String newPassword) async {
+    try {
+      await ref.read(authRepositoryProvider).updatePassword(newPassword);
+      return null;
+    } on AuthFailure catch (e) {
+      return e.message;
+    }
+  }
+
+  /// Returns an error message, or null on success (used by dialogs).
+  Future<String?> changeEmail(String newEmail) async {
+    try {
+      await ref.read(authRepositoryProvider).changeEmail(newEmail.trim());
+      return null;
+    } on AuthFailure catch (e) {
+      return e.message;
+    }
+  }
 }
 
 final authControllerProvider =

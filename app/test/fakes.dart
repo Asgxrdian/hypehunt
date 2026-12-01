@@ -61,6 +61,19 @@ class FakeAuthRepository implements AuthRepository {
     calls.add('confirmReset:$email:$code');
     _maybeFail();
   }
+
+  @override
+  Future<void> updatePassword(String newPassword) async {
+    calls.add('updatePassword');
+    _maybeFail();
+  }
+
+  @override
+  Future<void> changeEmail(String newEmail) async {
+    calls.add('changeEmail:$newEmail');
+    _maybeFail();
+    if (user != null) user = AppUser(id: user!.id, email: newEmail);
+  }
 }
 
 class FakeProfileRepository implements ProfileRepository {
@@ -100,13 +113,15 @@ class FakeProfileRepository implements ProfileRepository {
   Future<void> updatePreferences({
     required List<String> favoriteGenres,
     required List<String> favoritePlatforms,
+    required String region,
   }) async {
     calls.add(
-        'updatePreferences:${favoriteGenres.join(",")}|${favoritePlatforms.join(",")}');
+        'updatePreferences:${favoriteGenres.join(",")}|${favoritePlatforms.join(",")}|$region');
     _maybeFail();
     preferences = UserPreferences(
       favoriteGenres: favoriteGenres,
       favoritePlatforms: favoritePlatforms,
+      region: region,
     );
   }
 }

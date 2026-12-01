@@ -2,15 +2,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../features/account/presentation/info_screens.dart';
 import '../../features/auth/data/supabase_auth_repository.dart';
 import '../../features/auth/presentation/auth_screens.dart';
 import '../../features/auth/presentation/forgot_password_screen.dart';
+import '../../features/game_details/presentation/game_details_screen.dart';
+import '../../features/home_feed/presentation/home_screen.dart';
 import '../../features/onboarding/presentation/taste_setup_screen.dart';
 import '../../features/profile/presentation/profile_screen.dart';
+import '../../features/search/presentation/search_screen.dart';
+import '../../features/wishlist/presentation/wishlist_screen.dart';
 
-/// Auth-aware router (M1 spec §4). Unauthenticated users can only reach
-/// Welcome and /auth/*; authenticated users can never navigate back to
-/// them. Onboarding is offered once after sign-up — never a locked gate.
+/// Auth-aware router. M2.5 navigation (founder decision): bottom bar is
+/// Home + Wishlist only; search lives in the top bar, Deals lives inside
+/// Home, and everything account/tech-related opens from the avatar's
+/// side panel.
 final routerProvider = Provider<GoRouter>((ref) {
   final authListenable = ValueNotifier<bool>(
     ref.read(authRepositoryProvider).currentUser != null,
@@ -59,18 +65,51 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/profile/edit',
         builder: (context, state) => const TasteSetupScreen(isEditing: true),
       ),
+      GoRoute(
+        path: '/game/:id',
+        builder: (context, state) =>
+            GameDetailsScreen(gameId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/search',
+        builder: (context, state) => const SearchScreen(),
+      ),
+      GoRoute(
+        path: '/account',
+        builder: (context, state) => const ProfileScreen(),
+      ),
+      GoRoute(
+        path: '/pro',
+        builder: (context, state) => const ProScreen(),
+      ),
+      GoRoute(
+        path: '/settings',
+        builder: (context, state) => const SettingsScreen(),
+      ),
+      GoRoute(
+        path: '/privacy',
+        builder: (context, state) => const PrivacyScreen(),
+      ),
+      GoRoute(
+        path: '/conduct',
+        builder: (context, state) => const ConductScreen(),
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => _HyperShell(shell: shell),
         branches: [
-          _tab('/home', 'Home', 'What should I check out today?'),
-          _tab('/search', 'Search', 'Find any game, fast.'),
-          _tab('/deals', 'Deals', 'What is worth buying right now?'),
-          _tab('/wishlist', 'Wishlist', 'Is anything I want on sale?'),
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: '/profile',
-                builder: (context, state) => const ProfileScreen(),
+                path: '/home',
+                builder: (context, state) => const HomeScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/wishlist',
+                builder: (context, state) => const WishlistScreen(),
               ),
             ],
           ),
@@ -79,18 +118,6 @@ final routerProvider = Provider<GoRouter>((ref) {
     ],
   );
 });
-
-StatefulShellBranch _tab(String path, String title, String question) {
-  return StatefulShellBranch(
-    routes: [
-      GoRoute(
-        path: path,
-        builder: (context, state) =>
-            _PlaceholderScreen(title: title, question: question),
-      ),
-    ],
-  );
-}
 
 class _HyperShell extends StatelessWidget {
   const _HyperShell({required this.shell});
@@ -105,18 +132,9 @@ class _HyperShell extends StatelessWidget {
         onDestinationSelected: shell.goBranch,
         destinations: const [
           NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.search), label: 'Search'),
-          NavigationDestination(
-            icon: Icon(Icons.local_offer_outlined),
-            label: 'Deals',
-          ),
           NavigationDestination(
             icon: Icon(Icons.favorite_outline),
             label: 'Wishlist',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            label: 'Profile',
           ),
         ],
       ),
@@ -124,26 +142,3 @@ class _HyperShell extends StatelessWidget {
   }
 }
 
-class _PlaceholderScreen extends StatelessWidget {
-  const _PlaceholderScreen({required this.title, required this.question});
-  final String title;
-  final String question;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Scaffold(
-      appBar: AppBar(title: Text(title)),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Text(
-            question,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.titleMedium,
-          ),
-        ),
-      ),
-    );
-  }
-}

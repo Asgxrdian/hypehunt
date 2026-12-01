@@ -21,29 +21,32 @@ void main() {
     final data = await container.read(profileControllerProvider.future);
     expect(data.profile.email, 'a@test.dev');
     expect(data.preferences.isEmpty, isTrue);
+    expect(data.preferences.region, 'US');
   });
 
-  test('savePreferences writes exactly the selected slugs', () async {
+  test('savePreferences writes slugs and region', () async {
     await container.read(profileControllerProvider.future);
     final ok = await container
         .read(profileControllerProvider.notifier)
         .savePreferences(
       favoriteGenres: ['action', 'indie'],
       favoritePlatforms: ['pc'],
+      region: 'BR',
     );
     expect(ok, isTrue);
-    expect(fake.calls, contains('updatePreferences:action,indie|pc'));
+    expect(fake.calls, contains('updatePreferences:action,indie|pc|BR'));
     final state = container.read(profileControllerProvider).value!;
     expect(state.preferences.favoriteGenres, ['action', 'indie']);
+    expect(state.preferences.region, 'BR');
   });
 
-  test('savePreferences failure restores previous data (no stranding)',
-      () async {
+  test('savePreferences failure restores previous data', () async {
     await container.read(profileControllerProvider.future);
     fake.failNext = true;
     final ok = await container
         .read(profileControllerProvider.notifier)
-        .savePreferences(favoriteGenres: ['action'], favoritePlatforms: []);
+        .savePreferences(
+            favoriteGenres: ['action'], favoritePlatforms: [], region: 'US');
     expect(ok, isFalse);
     final state = container.read(profileControllerProvider);
     expect(state.hasValue, isTrue);

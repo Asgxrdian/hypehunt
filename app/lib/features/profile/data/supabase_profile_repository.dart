@@ -51,6 +51,7 @@ class SupabaseProfileRepository implements ProfileRepository {
         favoriteGenres: List<String>.from(row['favorite_genres'] as List),
         favoritePlatforms:
             List<String>.from(row['favorite_platforms'] as List),
+        region: row['region'] as String? ?? 'US',
         advancedTooltips: row['advanced_tooltips'] as bool? ?? false,
       );
     } on ProfileFailure {
@@ -67,7 +68,6 @@ class SupabaseProfileRepository implements ProfileRepository {
           .from('profiles')
           .update({'username': username}).eq('id', _uid);
     } on PostgrestException catch (e) {
-      // 23505 = unique violation: username already claimed.
       if (e.code == '23505') throw const UsernameTakenFailure();
       throw const ProfileFailure('Couldn\'t save your username');
     } on ProfileFailure {
@@ -81,11 +81,13 @@ class SupabaseProfileRepository implements ProfileRepository {
   Future<void> updatePreferences({
     required List<String> favoriteGenres,
     required List<String> favoritePlatforms,
+    required String region,
   }) async {
     try {
       await _client.from('user_preferences').update({
         'favorite_genres': favoriteGenres,
         'favorite_platforms': favoritePlatforms,
+        'region': region,
       }).eq('user_id', _uid);
     } on ProfileFailure {
       rethrow;

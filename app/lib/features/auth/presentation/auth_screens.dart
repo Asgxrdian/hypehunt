@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../profile/data/supabase_profile_repository.dart';
 import '../domain/auth_validators.dart';
 import 'auth_controller.dart';
 
@@ -134,12 +135,21 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   final _formKey = GlobalKey<FormState>();
   final _email = TextEditingController();
   final _password = TextEditingController();
+  final _username = TextEditingController();
 
   @override
   void dispose() {
     _email.dispose();
     _password.dispose();
+    _username.dispose();
     super.dispose();
+  }
+
+  String? _validateUsername(String? value) {
+    final v = value?.trim() ?? '';
+    if (v.isEmpty) return null; // optional
+    if (v.length < 3 || v.length > 24) return '3-24 characters';
+    return null;
   }
 
   Future<void> _submit() async {
@@ -147,7 +157,28 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
     final ok = await ref
         .read(authControllerProvider.notifier)
         .signUp(_email.text, _password.text);
-    if (ok && mounted) context.go('/onboarding');
+    if (!ok || !mounted) return;
+
+    // Claim the username they picked (optional, best-effort: a clash
+    // never blocks account creation — they can pick another later).
+    final name = _username.text.trim();
+    if (name.isNotEmpty) {
+      try {
+        await ref.read(profileRepositoryProvider).updateUsername(name);
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                '$e - you can pick a username from your profile.'
+                    .replaceFirst('Exception: ', ''),
+              ),
+            ),
+          );
+        }
+      }
+    }
+    if (mounted) context.go('/onboarding');
   }
 
   @override
@@ -177,6 +208,18 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                   autofillHints: const [AutofillHints.email],
                   textInputAction: TextInputAction.next,
                   decoration: const InputDecoration(labelText: 'Email'),
+                ),
+                const SizedBox(height: 16),
+                TextFormField(
+                  controller: _username,
+                  validator: _validateUsername,
+                  maxLength: 24,
+                  textInputAction: TextInputAction.next,
+                  decoration: const InputDecoration(
+                    labelText: 'Username (optional)',
+                    helperText: 'You can always set this later',
+                    counterText: '',
+                  ),
                 ),
                 const SizedBox(height: 16),
                 PasswordField(

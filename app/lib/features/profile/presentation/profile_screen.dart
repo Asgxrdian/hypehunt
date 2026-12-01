@@ -3,18 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/constants/game_taxonomy.dart';
+import '../../../core/constants/regions.dart';
 import '../../auth/presentation/auth_controller.dart';
 import 'profile_controller.dart';
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
-
-  String _labelFor(String slug) {
-    for (final e in [...kGenres, ...kPlatforms]) {
-      if (e.slug == slug) return e.label;
-    }
-    return slug;
-  }
 
   Future<void> _editUsername(
     BuildContext context,
@@ -30,7 +24,7 @@ class ProfileScreen extends ConsumerWidget {
           controller: controller,
           maxLength: 24,
           decoration: const InputDecoration(
-            hintText: '3–24 characters, or leave empty',
+            hintText: '3-24 characters, or leave empty',
           ),
         ),
         actions: [
@@ -54,6 +48,89 @@ class ProfileScreen extends ConsumerWidget {
           .showSnackBar(SnackBar(content: Text(error)));
     }
   }
+
+  Future<void> _changePassword(BuildContext context, WidgetRef ref) async {
+    final controller = TextEditingController();
+    final submitted = await showDialog<String?>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Change password'),
+        content: TextField(
+          controller: controller,
+          obscureText: true,
+          decoration: const InputDecoration(
+            labelText: 'New password',
+            helperText: 'At least 8 characters',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(controller.text),
+            child: const Text('Update'),
+          ),
+        ],
+      ),
+    );
+    if (submitted == null || submitted.isEmpty) return;
+    if (submitted.length < 8) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Passwords need at least 8 characters')));
+      }
+      return;
+    }
+    final error = await ref
+        .read(authControllerProvider.notifier)
+        .updatePassword(submitted);
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(error ?? 'Password updated'),
+      ));
+    }
+  }
+
+  Future<void> _changeEmail(BuildContext context, WidgetRef ref) async {
+    final controller = TextEditingController();
+    final submitted = await showDialog<String?>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Change email'),
+        content: TextField(
+          controller: controller,
+          keyboardType: TextInputType.emailAddress,
+          decoration: const InputDecoration(labelText: 'New email'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(controller.text),
+            child: const Text('Update'),
+          ),
+        ],
+      ),
+    );
+    if (submitted == null || submitted.trim().isEmpty) return;
+    final error =
+        await ref.read(authControllerProvider.notifier).changeEmail(submitted);
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(error ??
+            'Email update requested - check both inboxes to confirm.'),
+      ));
+      if (error == null) ref.invalidate(profileControllerProvider);
+    }
+  }
+
+  String _labelFor(String slug) => labelForSlug(slug);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -105,6 +182,30 @@ class ProfileScreen extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 24),
+              Text('Account',
+                  style: theme.textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 8),
+              Card(
+                child: Column(
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.mail_outline),
+                      title: const Text('Change email'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => _changeEmail(context, ref),
+                    ),
+                    const Divider(height: 1, indent: 16, endIndent: 16),
+                    ListTile(
+                      leading: const Icon(Icons.password),
+                      title: const Text('Change password'),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => _changePassword(context, ref),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 24),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -147,6 +248,7 @@ class ProfileScreen extends ConsumerWidget {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
+                    Chip(label: Text(regionLabel(prefs.region))),
                     for (final slug in selectedSlugs)
                       Chip(label: Text(_labelFor(slug))),
                   ],

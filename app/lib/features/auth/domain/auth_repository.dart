@@ -23,4 +23,11 @@ abstract interface class AuthRepository {
     required String code,
     required String newPassword,
   });
+
+  /// Changes the signed-in user's password.
+  Future<void> updatePassword(String newPassword);
+
+  /// Changes the signed-in user's email (may require confirming from
+  /// the new inbox depending on project settings).
+  Future<void> changeEmail(String newEmail);
 }

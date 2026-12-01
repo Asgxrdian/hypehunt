@@ -1,0 +1,5 @@
+-- M4 regions (applied live via Supabase MCP 2026-11-23):
+-- user_preferences.region (default US); game_prices(game_id, region,
+-- currency, amount) with US backfill; home_feed v6 joins the user's
+-- region for price+currency. enrich-prices v3 adds per-region Steam
+-- passes (local currency; unavailable games get no row = honest TBA).
