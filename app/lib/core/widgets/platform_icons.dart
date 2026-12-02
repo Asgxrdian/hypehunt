@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 
 /// Tiny platform markers using the founder's icon art (lime, transparent
 /// PNGs in assets/icons/). PC and mobile use Material glyphs tinted to
-/// match.
+/// match. A game on every console (PC + PlayStation + Xbox + Switch —
+/// phones don't count) collapses to a single globe.
 class PlatformIcons extends StatelessWidget {
   const PlatformIcons({super.key, required this.platforms, this.size = 13});
 
@@ -16,6 +17,9 @@ class PlatformIcons extends StatelessWidget {
     'nintendo-switch',
     'mobile',
   ];
+
+  /// Everything except mobile — on all of these, show the globe instead.
+  static const _everywhere = {'pc', 'playstation', 'xbox', 'nintendo-switch'};
 
   static const _assets = {
     'playstation': 'assets/icons/platform_playstation.png',
@@ -47,6 +51,9 @@ class PlatformIcons extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = Theme.of(context).colorScheme.primary;
+    if (_everywhere.every(platforms.contains)) {
+      return Icon(Icons.public, size: size + 3, color: color);
+    }
     final ordered = _order.where(platforms.contains).toList();
     return Row(
       mainAxisSize: MainAxisSize.min,

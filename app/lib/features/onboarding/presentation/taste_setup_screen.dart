@@ -4,9 +4,11 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/constants/game_taxonomy.dart';
 import '../../../core/constants/regions.dart';
+import '../../home_feed/presentation/feed_controller.dart';
 import '../../profile/presentation/profile_controller.dart';
 import 'preference_chip_grid.dart';
 
@@ -27,6 +29,7 @@ class _TasteSetupScreenState extends ConsumerState<TasteSetupScreen> {
   final Set<String> _genres = {};
   final Set<String> _platforms = {};
   late String _region;
+  String _savedRegion = 'US';
   int _step = 0;
   bool _prefilled = false;
   bool _saving = false;
@@ -42,6 +45,7 @@ class _TasteSetupScreenState extends ConsumerState<TasteSetupScreen> {
     if (_prefilled) return;
     _genres.addAll(genres);
     _platforms.addAll(platforms);
+    _savedRegion = region;
     if (widget.isEditing) _region = region;
     _prefilled = true;
   }
@@ -65,6 +69,18 @@ class _TasteSetupScreenState extends ConsumerState<TasteSetupScreen> {
     if (!mounted) return;
     setState(() => _saving = false);
     if (ok) {
+      if (_region != _savedRegion) {
+        // New country: warm its real store prices server-side right away
+        // (fire-and-forget — the feed shows them as soon as they land).
+        // enrich-prices takes the region directly; enrich-console-prices
+        // reads it from the preferences we just saved.
+        final fns = Supabase.instance.client.functions;
+        fns.invoke('enrich-prices', body: {'region': _region}).ignore();
+        fns.invoke('enrich-console-prices').ignore();
+        _savedRegion = _region;
+      }
+      // Preferences changed — every feed section re-ranks and re-prices.
+      ref.invalidate(feedControllerProvider);
       _leave();
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
