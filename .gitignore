@@ -21,3 +21,4 @@ supabase/.branches/
 .DS_Store
 .idea/
 .vscode/
+.hh-backup/
