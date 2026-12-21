@@ -107,7 +107,9 @@ if (-not $have) {
   }
   if (-not $Emulator) { throw "No Android emulator found. Create one in Android Studio > Device Manager, or set HH_EMULATOR to your AVD name." }
   Write-Host ("Booting emulator: " + $Emulator + " (first boot can take a minute)")
-  if ($EmuExe) { Start-Process $EmuExe -ArgumentList @("-avd", $Emulator) | Out-Null }
+  # Explicit DNS: a directly-booted AVD sometimes gets broken system DNS
+  # (Chrome still works there - it brings its own DNS - but apps don't).
+  if ($EmuExe) { Start-Process $EmuExe -ArgumentList @("-avd", $Emulator, "-dns-server", "8.8.8.8,1.1.1.1") | Out-Null }
   else { & $Flutter emulators --launch $Emulator | Out-Null }
   & $Adb wait-for-device
   $boot = ""
@@ -117,8 +119,11 @@ if (-not $have) {
   Write-Host "Emulator already running."
 }
 
+# Pin flutter run to the Android device so it never picks Windows/Chrome.
+$serialLine = (& $Adb devices) | Where-Object { $_ -match "^\S+\s+device$" } | Select-Object -First 1
 $runArgs = "run"
-if (Test-Path $EnvFile) { $runArgs = "run --dart-define-from-file=../.env" }
+if ($serialLine) { $runArgs += " -d " + ($serialLine -split "\s+")[0] }
+if (Test-Path $EnvFile) { $runArgs += " --dart-define-from-file=../.env" }
 Write-Host "Launching HyperHunt..." -ForegroundColor Green
 $psi = New-Object System.Diagnostics.ProcessStartInfo
 $psi.FileName = "cmd.exe"
