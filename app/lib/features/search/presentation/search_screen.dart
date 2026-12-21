@@ -183,8 +183,10 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   leading: ClipRRect(
                     borderRadius: BorderRadius.circular(8),
                     child: SizedBox(
-                      width: 56,
-                      height: 56,
+                      // 16:9, same as the feed cards — cover art is
+                      // landscape and must never be cropped to a square.
+                      width: 96,
+                      height: 54,
                       child: item.coverUrl == null
                           ? Container(
                               color: theme.colorScheme.surface,

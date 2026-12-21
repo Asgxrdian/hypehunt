@@ -237,9 +237,12 @@ class GameCard extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // 16:9 art box: Steam/IGDB covers are landscape, so a square
+            // box was cropping almost every title's art. Keep the box at
+            // the art's own shape and give the text what's left.
             SizedBox(
-              width: 110,
-              height: 100,
+              width: 150,
+              height: 84, // 150 * 9/16 — true 16:9
               child: item.coverUrl == null
                   ? Container(
                       color: theme.colorScheme.surface,
