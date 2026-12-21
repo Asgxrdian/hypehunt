@@ -48,7 +48,9 @@ Write-Host "=== HyperHunt one-click test ===" -ForegroundColor Green
 
 git fetch origin --prune 2>$null | Out-Null
 $AutoPull = $true
-$dirty = git status --porcelain --untracked-files=no
+# dev/ (this launcher) is excluded: hot-fixes written straight to disk
+# must not flip the repo into as-is mode; checkout -f below re-syncs them.
+$dirty = git status --porcelain --untracked-files=no -- . ":(exclude)dev"
 if ($dirty) {
   Write-Host "Uncommitted local changes found - running your code AS-IS (auto-update off)." -ForegroundColor Yellow
   $RunBranch = (git branch --show-current)
@@ -76,7 +78,7 @@ if ($dirty) {
     }
     Write-Host ("Parked " + $collide.Count + " untracked file(s) in " + $bak) -ForegroundColor Yellow
   }
-  git checkout -B hh-test ("origin/" + $RunBranch) 2>$null | Out-Null
+  git checkout -f -B hh-test ("origin/" + $RunBranch) 2>$null | Out-Null
   if ($LASTEXITCODE -ne 0) { throw ("Could not check out origin/" + $RunBranch + " - run 'git status' in the repo to see what's in the way.") }
 }
 Write-Host ("Running: " + (git log -1 --format="%h  %s"))
@@ -88,13 +90,25 @@ if ($LASTEXITCODE -ne 0) { throw "flutter pub get failed - run it by hand in app
 
 $have = (& $Adb devices) | Select-String -Pattern "device$" | Where-Object { $_ -notmatch "List of devices" }
 if (-not $have) {
-  if (-not $Emulator) {
-    $line = (& $Flutter emulators) | Where-Object { $_ -match [char]0x2022 } | Select-Object -First 1
-    if ($line) { $Emulator = ($line -split [char]0x2022)[0].Trim() }
+  # The SDK's own emulator.exe lists AVDs as plain text (the console
+  # encoding mangles `flutter emulators`' bullet characters).
+  $EmuExe = Join-Path (Split-Path -Parent (Split-Path -Parent $Adb)) "emulator\emulator.exe"
+  if (-not (Test-Path $EmuExe)) { $EmuExe = Join-Path $env:LOCALAPPDATA "Android\Sdk\emulator\emulator.exe" }
+  if (-not (Test-Path $EmuExe)) { $EmuExe = $null }
+  if (-not $Emulator -and $EmuExe) {
+    $Emulator = & $EmuExe -list-avds 2>$null |
+      Where-Object { $_ -and $_.Trim() -match "^[A-Za-z0-9._-]+$" } |
+      Select-Object -First 1
+    if ($Emulator) { $Emulator = $Emulator.Trim() }
   }
-  if (-not $Emulator) { throw "No Android emulator configured. Create one in Android Studio > Device Manager, then rerun." }
+  if (-not $Emulator) {
+    $row = (& $Flutter emulators 2>$null) | Where-Object { $_ -match "android" } | Select-Object -First 1
+    if ($row) { $Emulator = ($row.Trim() -split "\s+")[0] }
+  }
+  if (-not $Emulator) { throw "No Android emulator found. Create one in Android Studio > Device Manager, or set HH_EMULATOR to your AVD name." }
   Write-Host ("Booting emulator: " + $Emulator + " (first boot can take a minute)")
-  & $Flutter emulators --launch $Emulator | Out-Null
+  if ($EmuExe) { Start-Process $EmuExe -ArgumentList @("-avd", $Emulator) | Out-Null }
+  else { & $Flutter emulators --launch $Emulator | Out-Null }
   & $Adb wait-for-device
   $boot = ""
   while ("$boot".Trim() -ne "1") { Start-Sleep -Seconds 2; $boot = & $Adb shell getprop sys.boot_completed 2>$null }
