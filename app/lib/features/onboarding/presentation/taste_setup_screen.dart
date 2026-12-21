@@ -70,13 +70,22 @@ class _TasteSetupScreenState extends ConsumerState<TasteSetupScreen> {
     setState(() => _saving = false);
     if (ok) {
       if (_region != _savedRegion) {
-        // New country: warm its real store prices server-side right away
-        // (fire-and-forget — the feed shows them as soon as they land).
-        // enrich-prices takes the region directly; enrich-console-prices
-        // reads it from the preferences we just saved.
+        // New country: estimated (~) prices appear immediately via the
+        // refresh below, while the server fetches REAL store prices in
+        // the background. When each pass finishes, refresh the feed
+        // again so real prices replace the estimates automatically — no
+        // pull-to-refresh. The container outlives this screen, so the
+        // late refreshes are safe after navigation.
+        final container = ProviderScope.containerOf(context, listen: false);
         final fns = Supabase.instance.client.functions;
-        fns.invoke('enrich-prices', body: {'region': _region}).ignore();
-        fns.invoke('enrich-console-prices').ignore();
+        fns
+            .invoke('enrich-prices', body: {'region': _region})
+            .whenComplete(() => container.invalidate(feedControllerProvider))
+            .ignore();
+        fns
+            .invoke('enrich-console-prices')
+            .whenComplete(() => container.invalidate(feedControllerProvider))
+            .ignore();
         _savedRegion = _region;
       }
       // Preferences changed — every feed section re-ranks and re-prices.

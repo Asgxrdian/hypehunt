@@ -109,12 +109,35 @@ class GameDetailsScreen extends ConsumerWidget {
                         const SizedBox(width: 10),
                         PlatformIcons(platforms: g.platforms, size: 15),
                         const Spacer(),
-                        if (g.bestPrice != null && details.deals.isEmpty)
+                        if (details.price != null && details.deals.isEmpty)
+                          Text(
+                            '${details.price!.estimated && details.price!.amount != 0 ? '~' : ''}'
+                            '${formatPrice(details.price!.amount, details.price!.currency)}',
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              color: theme.colorScheme.primary,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          )
+                        else if (g.bestPrice != null && details.deals.isEmpty)
                           Text(
                             formatPrice(g.bestPrice),
                             style: theme.textTheme.titleMedium?.copyWith(
                               color: theme.colorScheme.primary,
                               fontWeight: FontWeight.w800,
+                            ),
+                          )
+                        else if (details.deals.isEmpty)
+                          Text(
+                            // Same honesty rule as the feed: TBA only for
+                            // games that aren't out yet.
+                            g.releaseDate != null &&
+                                    !g.releaseDate!.isAfter(DateTime.now())
+                                ? 'Not on sale'
+                                : 'TBA',
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: theme.textTheme.bodySmall?.color,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.5,
                             ),
                           ),
                       ],
@@ -142,9 +165,43 @@ class GameDetailsScreen extends ConsumerWidget {
                             label: Text('Metacritic ${g.metacritic}'),
                             visualDensity: VisualDensity.compact,
                           ),
-                        for (final slug in g.genres)
+                        // Headline genres (server profile; falls back to
+                        // the raw genre list for rows not yet profiled).
+                        for (final slug in (g.mainGenres.isNotEmpty
+                            ? g.mainGenres
+                            : g.genres))
                           Chip(
                             label: Text(labelForSlug(slug)),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                        // Subgenres / styles, quieter so they read as detail.
+                        for (final slug in g.subgenres)
+                          Chip(
+                            label: Text(labelForSlug(slug)),
+                            labelStyle: theme.textTheme.labelSmall?.copyWith(
+                              color: theme.textTheme.bodySmall?.color,
+                            ),
+                            backgroundColor: Colors.transparent,
+                            side: BorderSide(
+                              color: theme.dividerColor.withValues(alpha: 0.6),
+                            ),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                        // Honesty: guessed genres say so.
+                        if (g.genresEstimated &&
+                            (g.mainGenres.isNotEmpty ||
+                                g.subgenres.isNotEmpty ||
+                                g.genres.isNotEmpty))
+                          Chip(
+                            label: const Text('Estimated'),
+                            labelStyle: theme.textTheme.labelSmall?.copyWith(
+                              color: theme.textTheme.bodySmall?.color,
+                              fontStyle: FontStyle.italic,
+                            ),
+                            backgroundColor: Colors.transparent,
+                            side: BorderSide(
+                              color: theme.dividerColor.withValues(alpha: 0.6),
+                            ),
                             visualDensity: VisualDensity.compact,
                           ),
                       ],

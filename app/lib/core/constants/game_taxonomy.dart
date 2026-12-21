@@ -39,9 +39,37 @@ const kPlatforms = <TaxonomyEntry>[
   TaxonomyEntry('mobile', 'Mobile'),
 ];
 
+/// Labels for the server's genre taxonomy (public.genre_catalog) where the
+/// cleaned-up-slug fallback would read badly. Mirrors the DB labels; slugs
+/// the fallback already renders well (e.g. 'stealth' -> 'Stealth') are
+/// omitted on purpose.
+const kTaxonomyLabels = <String, String>{
+  'souls-like': 'Soulslike',
+  'action-rpg': 'Action RPG',
+  'jrpg': 'JRPG',
+  'tactical-rpg': 'Tactical RPG',
+  'mmorpg': 'MMORPG',
+  '2d-platformer': '2D Platformer',
+  '3d-platformer': '3D Platformer',
+  'beat-em-up': "Beat 'em Up",
+  'fps': 'First-Person Shooter',
+  'third-person-shooter': 'Third-Person Shooter',
+  'shmup': "Shoot 'em Up",
+  'rts': 'Real-Time Strategy',
+  'turn-based-strategy': 'Turn-Based Strategy',
+  '4x': '4X',
+  'moba': 'MOBA',
+  'life-sim': 'Life Sim',
+  'farming-sim': 'Farming Sim',
+  'colony-sim': 'Colony Sim',
+  'sim-racing': 'Sim Racing',
+};
+
 /// Human label for any stored slug; falls back to a cleaned-up slug so
 /// unknown values (e.g. a new RAWG genre) never render as raw slugs.
 String labelForSlug(String slug) {
+  final t = kTaxonomyLabels[slug];
+  if (t != null) return t;
   for (final e in kGenres) {
     if (e.slug == slug) return e.label;
   }

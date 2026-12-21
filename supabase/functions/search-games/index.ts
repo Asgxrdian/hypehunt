@@ -1,8 +1,11 @@
-// search-games v3 — find any game by title: our catalog → RAWG → IGDB
+// search-games v4 — find any game by title: our catalog → RAWG → IGDB
 // fallback (RAWG misses some majors, e.g. GTA VI). v3 fix: IGDB deprecated
 // `category`/`status` in favor of `game_type`/`game_status` — the old field
 // silently matches nothing (200 + empty array). Adult titles filtered
 // everywhere.
+// v4 (2026-12-20): STANDING RULE — every listed game has a picture. Games
+// with no cover are left out of results (they stay in the catalog and
+// show up again by themselves once they get a picture).
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const RAWG = "https://api.rawg.io/api";
@@ -244,5 +247,7 @@ Deno.serve(async (req: Request) => {
     }
   }
 
-  return json({ results: results.slice(0, 25) });
+  // v4: every listed game has a picture.
+  const withPicture = results.filter((g) => g && String(g.cover_url ?? "").trim() !== "");
+  return json({ results: withPicture.slice(0, 25) });
 });

@@ -6,6 +6,9 @@ class GameInfo {
     this.coverUrl,
     this.releaseDate,
     this.genres = const [],
+    this.mainGenres = const [],
+    this.subgenres = const [],
+    this.genresEstimated = false,
     this.platforms = const [],
     this.metacritic,
     this.description,
@@ -22,6 +25,17 @@ class GameInfo {
   final String? coverUrl;
   final DateTime? releaseDate;
   final List<String> genres;
+
+  /// Server genre profile (derived server-side; the app never writes
+  /// genres). [mainGenres] = headline genres, [subgenres] = styles like
+  /// Soulslike or FPS, shown as their own quieter chips.
+  final List<String> mainGenres;
+  final List<String> subgenres;
+
+  /// True when the genres are our best GUESS (just-announced game with no
+  /// real genre data yet) — the page labels them "Estimated".
+  final bool genresEstimated;
+
   final List<String> platforms;
   final int? metacritic;
   final String? description;
@@ -44,6 +58,9 @@ class GameInfo {
             ? null
             : DateTime.tryParse(j['release_date'] as String),
         genres: List<String>.from(j['genres'] as List? ?? const []),
+        mainGenres: List<String>.from(j['main_genres'] as List? ?? const []),
+        subgenres: List<String>.from(j['subgenres'] as List? ?? const []),
+        genresEstimated: j['genres_estimated'] as bool? ?? false,
         platforms: List<String>.from(j['platforms'] as List? ?? const []),
         metacritic: (j['metacritic'] as num?)?.toInt(),
         description: j['description'] as String?,
@@ -97,10 +114,37 @@ class GameDeal {
   }
 }
 
+/// The price to show for the caller's own region, resolved server-side:
+/// real store price first; otherwise a clearly-flagged FX estimate of the
+/// US price (shown with "~"); null when we honestly know nothing.
+class RegionalPrice {
+  const RegionalPrice({
+    required this.amount,
+    required this.currency,
+    required this.estimated,
+    required this.region,
+  });
+
+  final double amount;
+  final String currency;
+  final bool estimated;
+  final String region;
+
+  factory RegionalPrice.fromJson(Map<String, dynamic> j) => RegionalPrice(
+        amount: (j['amount'] as num).toDouble(),
+        currency: j['currency'] as String? ?? 'USD',
+        estimated: j['estimated'] as bool? ?? false,
+        region: j['region'] as String? ?? 'US',
+      );
+}
+
 class GameDetails {
-  const GameDetails({required this.game, required this.deals});
+  const GameDetails({required this.game, required this.deals, this.price});
   final GameInfo game;
   final List<GameDeal> deals;
+
+  /// Region-correct price for the signed-in user (may be an estimate).
+  final RegionalPrice? price;
 }
 
 /// Where to look for this game, per platform the game actually supports.

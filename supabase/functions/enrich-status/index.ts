@@ -1,4 +1,4 @@
-// enrich-status v3 — release-status pass over the catalog:
+// enrich-status v4 — release-status pass over the catalog:
 //   IGDB (via Twitch OAuth): alpha / beta / early-access status
 //   Steam appdetails (keyless): "has a demo" flag
 // Runs daily after the catalog refresh; 50 games per run, oldest-checked
@@ -7,6 +7,8 @@
 // v2: IGDB deprecated `status` in favor of `game_status` — the old field
 // is silently absent from responses, so flags never landed.
 // v3: IGDB-ingested games (rawg_id null) are checked too.
+// v4: STANDING RULE support — the same IGDB batch also returns cover art,
+// which backfills any game still missing a picture.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 function json(x: unknown, status = 200): Response {
@@ -61,7 +63,7 @@ Deno.serve(async (_req: Request) => {
 
   const { data: targets } = await supabase
     .from("games")
-    .select("id, title, steam_app_id, flags")
+    .select("id, title, steam_app_id, flags, cover_url")
     .or("rawg_id.not.is.null,igdb_id.not.is.null")
     .or(`status_checked_at.is.null,status_checked_at.lt.${new Date(Date.now() - 7 * 86400000).toISOString()}`)
     .order("status_checked_at", { ascending: true, nullsFirst: true })
@@ -73,6 +75,7 @@ Deno.serve(async (_req: Request) => {
   // ---- IGDB: one batched name query for the whole set ----
   const statusByName = new Map<string, number>();
   const idByName = new Map<string, number>();
+  const coverByName = new Map<string, string>();
   const token = await igdbToken(supabase);
   if (token) {
     try {
@@ -88,7 +91,7 @@ Deno.serve(async (_req: Request) => {
             "Authorization": `Bearer ${token}`,
             "Accept": "application/json",
           },
-          body: `fields id,name,game_status; where name = (${safeNames.join(",")}); limit 500;`,
+          body: `fields id,name,game_status,cover.image_id; where name = (${safeNames.join(",")}); limit 500;`,
         });
         if (res.ok) {
           for (const g of await res.json()) {
@@ -100,6 +103,12 @@ Deno.serve(async (_req: Request) => {
             }
             if (!idByName.has(key) && typeof g.id === "number") {
               idByName.set(key, g.id);
+            }
+            if (!coverByName.has(key) && g.cover?.image_id) {
+              coverByName.set(
+                key,
+                `https://images.igdb.com/igdb/image/upload/t_cover_big/${g.cover.image_id}.jpg`,
+              );
             }
           }
         } else {
@@ -113,8 +122,9 @@ Deno.serve(async (_req: Request) => {
     errors.push("igdb token unavailable");
   }
 
-  // ---- per-game: merge flags, Steam demo check, write back ----
+  // ---- per-game: merge flags, Steam demo check, cover backfill, write back ----
   let flagged = 0;
+  let covered = 0;
   for (const t of targets) {
     const flags = new Set<string>(t.flags ?? []);
     const before = flags.size;
@@ -145,6 +155,13 @@ Deno.serve(async (_req: Request) => {
     };
     const igdbId = idByName.get(key);
     if (igdbId) patch.igdb_id = igdbId;
+    if (!t.cover_url) {
+      const cover = coverByName.get(key) ??
+        (t.steam_app_id
+          ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${t.steam_app_id}/header.jpg`
+          : null);
+      if (cover) { patch.cover_url = cover; covered++; }
+    }
     await supabase.from("games").update(patch).eq("id", t.id);
     if (flags.size > before) flagged++;
   }
@@ -153,6 +170,7 @@ Deno.serve(async (_req: Request) => {
     checked: targets.length,
     igdbMatches: statusByName.size + (idByName.size - statusByName.size),
     newlyFlagged: flagged,
+    coversBackfilled: covered,
     errors,
   });
 });

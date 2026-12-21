@@ -36,9 +36,11 @@ List<FeedItem> applyFeedFilter(
   FeedFilter filter,
   FeedSection section,
 ) {
+  // Close matches count: filtering on Action keeps a Soulslike (its
+  // subgenre implies Action) even when 'action' isn't a listed genre.
   var out = filter.genres.isEmpty
       ? List<FeedItem>.from(items)
-      : items.where((i) => i.genres.any(filter.genres.contains)).toList();
+      : items.where((i) => filter.genres.any(i.matchesGenre)).toList();
 
   int dateCompare(FeedItem a, FeedItem b) {
     final da = a.releaseDate, db = b.releaseDate;

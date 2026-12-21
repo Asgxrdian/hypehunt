@@ -27,7 +27,11 @@ class SupabaseGameDetailsRepository implements GameDetailsRepository {
       final deals = (data['deals'] as List? ?? const [])
           .map((e) => GameDeal.fromJson(Map<String, dynamic>.from(e as Map)))
           .toList();
-      return GameDetails(game: game, deals: deals);
+      final price = data['price'] == null
+          ? null
+          : RegionalPrice.fromJson(
+              Map<String, dynamic>.from(data['price'] as Map));
+      return GameDetails(game: game, deals: deals, price: price);
     } catch (_) {
       throw Exception('Couldn\'t load this game right now.');
     }

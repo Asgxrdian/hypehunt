@@ -280,7 +280,8 @@ class GameCard extends StatelessWidget {
                           const Spacer(),
                           if (item.bestPrice != null)
                             Text(
-                              formatPrice(item.bestPrice, item.currency),
+                              '${item.estimated && item.bestPrice != 0 ? '~' : ''}'
+                              '${formatPrice(item.bestPrice, item.currency)}',
                               style: theme.textTheme.titleSmall?.copyWith(
                                 color: theme.colorScheme.primary,
                                 fontWeight: FontWeight.w800,
@@ -288,7 +289,10 @@ class GameCard extends StatelessWidget {
                             )
                           else
                             Text(
-                              'TBA',
+                              // TBA is only honest for a game that isn't
+                              // out yet. A released game with no current
+                              // price says so plainly instead.
+                              _isReleased(item) ? 'Not on sale' : 'TBA',
                               style: theme.textTheme.labelSmall?.copyWith(
                                 color: theme.textTheme.bodySmall?.color,
                                 fontWeight: FontWeight.w700,
@@ -300,7 +304,14 @@ class GameCard extends StatelessWidget {
                     const SizedBox(height: 6),
                     Row(
                       children: [
-                        if (item.reason != null) _ReasonChip(slug: item.reason!),
+                        if (item.reason != null)
+                          Flexible(
+                            child: _ReasonChip(
+                              slug: item.reason!,
+                              via: item.matchVia,
+                              close: item.matchKind == 'close',
+                            ),
+                          ),
                         const Spacer(),
                         PlatformIcons(platforms: item.platforms),
                       ],
@@ -316,25 +327,55 @@ class GameCard extends StatelessWidget {
   }
 }
 
+/// A released game with no current price is "Not on sale"; TBA is reserved
+/// for games that aren't out yet (or whose date we honestly don't know —
+/// an unknown date on a listed game is treated as unreleased).
+bool _isReleased(FeedItem item) {
+  final d = item.releaseDate;
+  return d != null && !d.isAfter(DateTime.now());
+}
+
 /// Compact taste marker: tiny spark + genre label. Replaces the
 /// "Because you like X" sentence (founder note, M2.5).
+/// Close matches render quietly — "Action · Soulslike" in muted text, no
+/// spark — so an exact taste hit still stands out.
 class _ReasonChip extends StatelessWidget {
-  const _ReasonChip({required this.slug});
+  const _ReasonChip({required this.slug, this.via, this.close = false});
   final String slug;
+  final String? via;
+  final bool close;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    if (close) {
+      final label = via == null
+          ? labelForSlug(slug)
+          : '${labelForSlug(slug)} · ${labelForSlug(via!)}';
+      return Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: theme.textTheme.bodySmall?.color,
+          fontWeight: FontWeight.w600,
+        ),
+      );
+    }
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Icon(Icons.auto_awesome, size: 13, color: theme.colorScheme.primary),
         const SizedBox(width: 4),
-        Text(
-          labelForSlug(slug),
-          style: theme.textTheme.labelSmall?.copyWith(
-            color: theme.colorScheme.primary,
-            fontWeight: FontWeight.w700,
+        Flexible(
+          child: Text(
+            labelForSlug(slug),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.primary,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ),
       ],
