@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -85,11 +87,34 @@ class GameDetailsScreen extends ConsumerWidget {
               if (g.coverUrl != null)
                 AspectRatio(
                   aspectRatio: 16 / 9,
-                  child: Image.network(
-                    g.coverUrl!,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) =>
-                        Container(color: theme.colorScheme.surface),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      // Soft backdrop made from the art itself, so portrait
+                      // covers aren't flanked by dead bars.
+                      Image.network(
+                        g.coverUrl!,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) =>
+                            Container(color: theme.colorScheme.surface),
+                      ),
+                      ClipRect(
+                        child: BackdropFilter(
+                          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                          child: Container(
+                            color: Colors.black.withValues(alpha: 0.35),
+                          ),
+                        ),
+                      ),
+                      // The full cover art, never cropped — the game's own
+                      // title art stays visible (founder rule: our picture
+                      // matches the official cover art).
+                      Image.network(
+                        g.coverUrl!,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                      ),
+                    ],
                   ),
                 ),
               Padding(
