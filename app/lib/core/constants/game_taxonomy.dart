@@ -62,6 +62,7 @@ const kTaxonomyLabels = <String, String>{
   'life-sim': 'Life Sim',
   'farming-sim': 'Farming Sim',
   'colony-sim': 'Colony Sim',
+  'point-and-click': 'Point and Click',
   'sim-racing': 'Sim Racing',
 };
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../core/config/env.dart';
 import '../../../core/constants/game_taxonomy.dart';
 import '../../../core/utils/format.dart';
 import '../../../core/widgets/platform_icons.dart';
@@ -287,7 +288,12 @@ class GameDetailsScreen extends ConsumerWidget {
                       for (final deal in details.deals)
                         _DealRow(
                           deal: deal,
-                          onOpen: () => _open(context, deal.dealUrl),
+                          // Resolved server-side at tap time: CheapShark
+                          // deal ids rotate when prices change, so a
+                          // stored link can strand users on cheapshark.com
+                          // instead of the store the card promised.
+                          onOpen: () => _open(context,
+                              '${Env.supabaseUrl}/functions/v1/open-deal?id=${deal.id}'),
                         ),
                       const SizedBox(height: 4),
                       Text(
