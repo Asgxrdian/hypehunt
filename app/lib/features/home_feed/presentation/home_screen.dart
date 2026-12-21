@@ -290,9 +290,12 @@ class GameCard extends StatelessWidget {
                           else
                             Text(
                               // TBA is only honest for a game that isn't
-                              // out yet. A released game with no current
-                              // price says so plainly instead.
-                              _isReleased(item) ? 'Not on sale' : 'TBA',
+                              // out yet. For a released PC game, no price
+                              // in our (thorough) PC coverage means it
+                              // really isn't sold -> "Not on sale". For a
+                              // console-only game we simply can't read
+                              // its stores yet -> "Out now", no claim.
+                              _unpricedLabel(item),
                               style: theme.textTheme.labelSmall?.copyWith(
                                 color: theme.textTheme.bodySmall?.color,
                                 fontWeight: FontWeight.w700,
@@ -333,6 +336,15 @@ class GameCard extends StatelessWidget {
 bool _isReleased(FeedItem item) {
   final d = item.releaseDate;
   return d != null && !d.isAfter(DateTime.now());
+}
+
+/// Label for a released-but-unpriced game. "Not on sale" is only claimed
+/// where we would know (PC stores, which our pipeline reads); a
+/// console-only game (e.g. GTA VI on PS5/Xbox) is simply "Out now" until
+/// PlayStation/Xbox price sources are unlocked.
+String _unpricedLabel(FeedItem item) {
+  if (!_isReleased(item)) return 'TBA';
+  return item.platforms.contains('pc') ? 'Not on sale' : 'Out now';
 }
 
 /// Compact taste marker: tiny spark + genre label. Replaces the

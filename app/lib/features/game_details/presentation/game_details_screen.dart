@@ -155,11 +155,15 @@ class GameDetailsScreen extends ConsumerWidget {
                         else if (details.deals.isEmpty)
                           Text(
                             // Same honesty rule as the feed: TBA only for
-                            // games that aren't out yet.
-                            g.releaseDate != null &&
-                                    !g.releaseDate!.isAfter(DateTime.now())
-                                ? 'Not on sale'
-                                : 'TBA',
+                            // games that aren't out yet; "Not on sale"
+                            // only where we'd know (PC); console-only
+                            // games are simply "Out now".
+                            g.releaseDate == null ||
+                                    g.releaseDate!.isAfter(DateTime.now())
+                                ? 'TBA'
+                                : (g.platforms.contains('pc')
+                                    ? 'Not on sale'
+                                    : 'Out now'),
                             style: theme.textTheme.labelMedium?.copyWith(
                               color: theme.textTheme.bodySmall?.color,
                               fontWeight: FontWeight.w700,
