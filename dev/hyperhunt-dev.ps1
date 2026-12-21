@@ -1,0 +1,134 @@
+param(
+  [string]$Branch = "",
+  [string]$Emulator = $env:HH_EMULATOR
+)
+
+# HyperHunt one-click test launcher.
+# Double-click dev\test.bat. It then:
+#   1. fetches the NEWEST pushed code (newest remote branch, or `test.bat main`)
+#   2. flutter pub get
+#   3. boots your Android emulator if one isn't already running
+#   4. flutter run (with your .env), and while the app is open it checks
+#      GitHub every 20s - a new push is pulled and hot-restarted into the
+#      running app automatically. Keys: r = reload, R = restart, q = quit.
+# Your own uncommitted changes are never touched: if the tree is dirty the
+# launcher runs YOUR code as-is and turns auto-update off.
+# Optional overrides: HH_FLUTTER, HH_ADB, HH_EMULATOR environment variables.
+
+$ErrorActionPreference = "Stop"
+$RepoRoot = Split-Path -Parent $PSScriptRoot
+$AppDir = Join-Path $RepoRoot "app"
+$EnvFile = Join-Path $RepoRoot ".env"
+
+function Find-Exe([string]$name, [string[]]$fallbacks) {
+  $c = Get-Command $name -ErrorAction SilentlyContinue
+  if ($c) { return $c.Source }
+  foreach ($f in $fallbacks) { if ($f -and (Test-Path $f)) { return $f } }
+  throw "$name was not found. Add it to PATH or set HH_FLUTTER / HH_ADB."
+}
+
+$Flutter = $env:HH_FLUTTER
+if (-not $Flutter) {
+  $Flutter = Find-Exe "flutter" @(
+    "G:\Google Takeout\flutter\bin\flutter.bat",
+    "C:\flutter\bin\flutter.bat",
+    "$env:LOCALAPPDATA\flutter\bin\flutter.bat")
+}
+$Adb = $env:HH_ADB
+if (-not $Adb) {
+  $Adb = Find-Exe "adb" @("$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe")
+}
+
+Set-Location $RepoRoot
+Write-Host ""
+Write-Host "=== HyperHunt one-click test ===" -ForegroundColor Green
+
+git fetch origin --prune 2>$null | Out-Null
+$AutoPull = $true
+$dirty = git status --porcelain --untracked-files=no
+if ($dirty) {
+  Write-Host "Uncommitted local changes found - running your code AS-IS (auto-update off)." -ForegroundColor Yellow
+  $RunBranch = (git branch --show-current)
+  $AutoPull = $false
+} else {
+  if (-not $Branch) {
+    $newest = git for-each-ref --sort=-committerdate --format="%(refname:short)" refs/remotes/origin |
+      Where-Object { $_ -and ($_ -notmatch "origin/HEAD") } | Select-Object -First 1
+    $Branch = $newest -replace "^origin/", ""
+  }
+  $RunBranch = $Branch
+  Write-Host ("Newest code is on: " + $RunBranch)
+  git checkout -B hh-test ("origin/" + $RunBranch) 2>$null | Out-Null
+}
+Write-Host ("Running: " + (git log -1 --format="%h  %s"))
+
+Set-Location $AppDir
+Write-Host "Fetching packages..."
+& $Flutter pub get | Out-Null
+
+$have = (& $Adb devices) | Select-String -Pattern "device$" | Where-Object { $_ -notmatch "List of devices" }
+if (-not $have) {
+  if (-not $Emulator) {
+    $line = (& $Flutter emulators) | Where-Object { $_ -match [char]0x2022 } | Select-Object -First 1
+    if ($line) { $Emulator = ($line -split [char]0x2022)[0].Trim() }
+  }
+  if (-not $Emulator) { throw "No Android emulator configured. Create one in Android Studio > Device Manager, then rerun." }
+  Write-Host ("Booting emulator: " + $Emulator + " (first boot can take a minute)")
+  & $Flutter emulators --launch $Emulator | Out-Null
+  & $Adb wait-for-device
+  $boot = ""
+  while ("$boot".Trim() -ne "1") { Start-Sleep -Seconds 2; $boot = & $Adb shell getprop sys.boot_completed 2>$null }
+  Write-Host "Emulator ready."
+} else {
+  Write-Host "Emulator already running."
+}
+
+$runArgs = "run"
+if (Test-Path $EnvFile) { $runArgs = "run --dart-define-from-file=../.env" }
+Write-Host "Launching HyperHunt..." -ForegroundColor Green
+$psi = New-Object System.Diagnostics.ProcessStartInfo
+$psi.FileName = "cmd.exe"
+$psi.Arguments = "/c `"$Flutter`" $runArgs"
+$psi.WorkingDirectory = $AppDir
+$psi.UseShellExecute = $false
+$psi.RedirectStandardInput = $true
+$p = [System.Diagnostics.Process]::Start($psi)
+
+if ($AutoPull) {
+  Write-Host ""
+  Write-Host ("Auto-update ON - new pushes to " + $RunBranch + " hot-restart into the app.") -ForegroundColor Cyan
+}
+Write-Host "Keys: r = hot reload   R = hot restart   q = quit"
+$last = git -C $RepoRoot rev-parse ("origin/" + $RunBranch) 2>$null
+$timer = [System.Diagnostics.Stopwatch]::StartNew()
+while (-not $p.HasExited) {
+  if ([Console]::KeyAvailable) {
+    $k = [Console]::ReadKey($true)
+    $p.StandardInput.Write($k.KeyChar)
+    $p.StandardInput.Flush()
+    if ($k.KeyChar -eq "q") { break }
+  }
+  if ($AutoPull -and $timer.Elapsed.TotalSeconds -ge 20) {
+    $timer.Restart()
+    git -C $RepoRoot fetch origin $RunBranch 2>$null | Out-Null
+    $now = git -C $RepoRoot rev-parse ("origin/" + $RunBranch) 2>$null
+    if ($now -and $now -ne $last) {
+      Write-Host ""
+      Write-Host ">> New update pushed - pulling + hot restarting..." -ForegroundColor Cyan
+      $pubBefore = (Get-FileHash (Join-Path $AppDir "pubspec.yaml")).Hash
+      git -C $RepoRoot reset --hard ("origin/" + $RunBranch) | Out-Null
+      $last = $now
+      $pubAfter = (Get-FileHash (Join-Path $AppDir "pubspec.yaml")).Hash
+      if ($pubBefore -ne $pubAfter) {
+        Write-Host ">> pubspec.yaml changed: close this window and double-click test.bat again to pick up new packages." -ForegroundColor Yellow
+      }
+      $p.StandardInput.Write("R")
+      $p.StandardInput.Flush()
+    }
+  }
+  Start-Sleep -Milliseconds 100
+}
+if (-not $p.HasExited) {
+  try { $p.StandardInput.Write("q"); $p.StandardInput.Flush(); $p.WaitForExit(10000) | Out-Null } catch {}
+}
+Write-Host "Done."
