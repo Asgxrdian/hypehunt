@@ -15,7 +15,10 @@ param(
 # launcher runs YOUR code as-is and turns auto-update off.
 # Optional overrides: HH_FLUTTER, HH_ADB, HH_EMULATOR environment variables.
 
-$ErrorActionPreference = "Stop"
+# "Continue", not "Stop": git writes ordinary progress to stderr, and
+# Windows PowerShell 5 turns redirected stderr into a fake fatal error
+# under Stop. Real failures are caught via exit-code checks below.
+$ErrorActionPreference = "Continue"
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 $AppDir = Join-Path $RepoRoot "app"
 $EnvFile = Join-Path $RepoRoot ".env"
@@ -74,12 +77,14 @@ if ($dirty) {
     Write-Host ("Parked " + $collide.Count + " untracked file(s) in " + $bak) -ForegroundColor Yellow
   }
   git checkout -B hh-test ("origin/" + $RunBranch) 2>$null | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw ("Could not check out origin/" + $RunBranch + " - run 'git status' in the repo to see what's in the way.") }
 }
 Write-Host ("Running: " + (git log -1 --format="%h  %s"))
 
 Set-Location $AppDir
 Write-Host "Fetching packages..."
 & $Flutter pub get | Out-Null
+if ($LASTEXITCODE -ne 0) { throw "flutter pub get failed - run it by hand in app\ to see why." }
 
 $have = (& $Adb devices) | Select-String -Pattern "device$" | Where-Object { $_ -notmatch "List of devices" }
 if (-not $have) {
