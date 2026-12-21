@@ -58,6 +58,21 @@ if ($dirty) {
   }
   $RunBranch = $Branch
   Write-Host ("Newest code is on: " + $RunBranch)
+  # Untracked files that the incoming branch also contains (e.g. this
+  # launcher on its first run) would block checkout - park them in a
+  # backup folder first; git then restores the tracked versions.
+  $incoming = git ls-tree -r --name-only ("origin/" + $RunBranch)
+  $untracked = git ls-files --others --exclude-standard
+  $collide = @($untracked | Where-Object { $incoming -contains $_ })
+  if ($collide.Count -gt 0) {
+    $bak = Join-Path $RepoRoot (".hh-backup\" + (Get-Date -Format "yyyyMMdd-HHmmss"))
+    foreach ($f in $collide) {
+      $dest = Join-Path $bak $f
+      New-Item -ItemType Directory -Force -Path (Split-Path -Parent $dest) | Out-Null
+      Move-Item -Force (Join-Path $RepoRoot $f) $dest
+    }
+    Write-Host ("Parked " + $collide.Count + " untracked file(s) in " + $bak) -ForegroundColor Yellow
+  }
   git checkout -B hh-test ("origin/" + $RunBranch) 2>$null | Out-Null
 }
 Write-Host ("Running: " + (git log -1 --format="%h  %s"))
