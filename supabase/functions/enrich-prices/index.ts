@@ -29,7 +29,11 @@
 // ("too many requests"), so any game with a known Steam id now also gets
 // its price straight from its Steam store page (one request that returns
 // price, free flag and release date together).
+// v14 (NOT yet deployed): CheapShark prices parsed strictly (./csprice.ts)
+// — a missing/"0.00"/junk CheapShark price can no longer mint a bogus
+// FREE or NaN-poison the resolver; free stays Steam-is_free-only.
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { csCheapest, csPrice } from "./csprice.ts";
 
 const CS = "https://www.cheapshark.com/api/1.0";
 const UA = { "User-Agent": "HyperHunt/0.5 (price enrichment)" };
@@ -50,10 +54,11 @@ const csCache = new Map<number, CsRecord>();
 
 // deno-lint-ignore no-explicit-any
 function csRecord(b: any): CsRecord {
-  // deno-lint-ignore no-explicit-any
-  const prices = ((b?.deals ?? []) as any[]).map((d) => Number(d?.price)).filter((n) => !Number.isNaN(n) && n >= 0);
   return {
-    price: prices.length ? Math.min(...prices) : null,
+    // Strict parse (same rule as cheapsharkGame): a missing/""/"0.00"
+    // deal price must never become $0 FREE through the batch prefetch
+    // either — this was the second copy of the Number('')===0 bug.
+    price: csCheapest(b?.deals),
     appId: Number(b?.info?.steamAppID) > 0 ? Number(b.info.steamAppID) : null,
     thumb: b?.info?.thumb ? String(b.info.thumb) : null,
   };
@@ -170,10 +175,10 @@ async function cheapsharkGame(csId: number): Promise<{ price: number | null; app
     const r = await get(`${CS}/games?id=${csId}`);
     if (!r.ok) return null;
     const b = await r.json();
-    // deno-lint-ignore no-explicit-any
-    const prices = ((b?.deals ?? []) as any[]).map((d) => Number(d?.price)).filter((n) => !Number.isNaN(n) && n >= 0);
     return {
-      price: prices.length ? Math.min(...prices) : null,
+      // Strict parse: missing/""/"0.00"/junk prices never become $0
+      // (Number("") is 0 — that is how paid games showed FREE).
+      price: csCheapest(b?.deals),
       appId: Number(b?.info?.steamAppID) > 0 ? Number(b.info.steamAppID) : null,
       thumb: b?.info?.thumb ? String(b.info.thumb) : null,
     };
@@ -219,7 +224,9 @@ async function priceUS(supabase: any, t: any): Promise<boolean> {
       const r = await get(`${CS}/games?steamAppID=${appId}`);
       if (r.ok) {
         const hit = ((await r.json()) ?? [])[0];
-        if (hit?.cheapest != null) price = Number(hit.cheapest);
+        // Strict: null/""/"0.00"/junk stays null so the Steam paths
+        // below still run (a NaN here used to skip them all).
+        price = csPrice(hit?.cheapest);
       }
     }
     if (price == null && !throttled) {
@@ -227,8 +234,11 @@ async function priceUS(supabase: any, t: any): Promise<boolean> {
       if (r.ok) {
         // deno-lint-ignore no-explicit-any
         const hit = pickMatch(((await r.json()) ?? []) as any[], t.title, (x) => String(x.external ?? ""));
-        if (hit?.cheapest != null) {
-          price = Number(hit.cheapest);
+        if (hit) {
+          price = csPrice(hit.cheapest);
+          // The matched record's Steam id is worth learning even when
+          // it has no live deal price — it unlocks the Steam-direct
+          // price path right below in the same run.
           if (!appId && Number(hit.steamAppID) > 0) appId = Number(hit.steamAppID);
         }
       }
