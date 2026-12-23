@@ -18,11 +18,12 @@
 // Preview (read-only): { titles: [...] } shows catalog + IGDB matches.
 // Turn off: select cron.unschedule('sweep-new-games');
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { BLOCKED_TITLE } from "../_shared/adult.ts";
 
 const MAX_INSERTS_PER_RUN = 60;
 const IGDB_TYPES = "(0,4,8,9,10,11)"; // main, standalone exp, remake, remaster, expanded, port
 const BAD_STATUS = new Set([5, 6, 7, 8]); // offline, cancelled, rumored, delisted
-const BLOCKED_TITLE = /\b(sex|sexual|porn|hentai|nsfw|xxx|ecchi|erotic|futa)\b/i;
+// Shared list (now includes `taboo`) — see ../_shared/adult.ts.
 
 const IGDB_GENRE: Record<string, string> = {
   "Adventure": "adventure", "Role-playing (RPG)": "role-playing-games-rpg",

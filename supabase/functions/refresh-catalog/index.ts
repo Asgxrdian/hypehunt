@@ -4,6 +4,7 @@
 // Content policy: adult/NSFW titles are excluded at ingestion — they never
 // enter the canonical catalog (premium feel + app store compliance).
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { BLOCKED_TITLE } from "../_shared/adult.ts";
 
 const RAWG = "https://api.rawg.io/api";
 
@@ -29,7 +30,7 @@ function json(x: unknown, status = 200): Response {
   });
 }
 
-const BLOCKED_TITLE = /\b(sex|sexual|porn|hentai|nsfw|xxx|ecchi|erotic|futa)\b/i;
+// Shared list (now includes `taboo`) — see ../_shared/adult.ts.
 
 // deno-lint-ignore no-explicit-any
 function isAdult(r: any): boolean {

@@ -15,7 +15,7 @@ export function createClient() {
         q.calls.push([name, args]);
         return b;
       };
-      for (const m of ["select", "or", "order", "limit", "eq", "is", "not", "contains", "gt", "update", "upsert", "delete", "maybeSingle", "single"]) {
+      for (const m of ["select", "or", "order", "limit", "eq", "is", "not", "contains", "gt", "lt", "in", "update", "upsert", "delete", "maybeSingle", "single"]) {
         b[m] = chain(m);
       }
       b.then = (res, rej) => {
@@ -26,6 +26,10 @@ export function createClient() {
           if (q.calls.some((c) => c[0] === "maybeSingle" || c[0] === "single")) {
             data = data[0] ?? null;
           }
+        } else if (q.op === "upsert" && q.calls.some((c) => c[0] === "select")) {
+          // PostgREST echoes upserted rows when .select() is chained.
+          const rows = Array.isArray(q.payload) ? q.payload : [q.payload];
+          data = rows.map((r, i) => ({ id: `new-${table}-${i}`, ...r }));
         }
         return Promise.resolve({ data, error: null }).then(res, rej);
       };

@@ -3,7 +3,13 @@
 // CheapShark is keyless; identity matching follows Bible §4 (steam app id
 // first, then CheapShark game id, then exact-title fallback at lower
 // confidence). Self-throttled like refresh-catalog.
+// v-next (NOT yet deployed): adult titles filtered at THIS ingestion
+// point too — this was the unguarded door "Taboo University Book Two"
+// came through: blocked titles neither create a games row nor attach
+// deal rows (so an already-ingested adult row stops getting fresh
+// deals even before the founder-gated purge runs).
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { isAdultTitle } from "../_shared/adult.ts";
 
 const CS = "https://www.cheapshark.com/api/1.0";
 const UA = { "User-Agent": "HyperHunt/0.2 (deal refresh)" };
@@ -105,6 +111,7 @@ Deno.serve(async (_req: Request) => {
   // Games CheapShark knows that we don't yet: create minimal canonical rows.
   const toCreate = new Map<number, { title: string; appId: number | null; thumb: string | null }>();
   for (const d of deals) {
+    if (isAdultTitle(d.title)) continue; // Constitution: filtered at every ingestion point
     const csId = Number(d.gameID);
     const appId = Number(d.steamAppID) > 0 ? Number(d.steamAppID) : null;
     const known = (appId && byApp.has(appId)) || byCsGame.has(csId) ||
@@ -135,6 +142,7 @@ Deno.serve(async (_req: Request) => {
   // ---- upsert deals ----
   const dealRows = [];
   for (const d of deals) {
+    if (isAdultTitle(d.title)) continue; // no deal rows for blocked titles either
     const csId = Number(d.gameID);
     const appId = Number(d.steamAppID) > 0 ? Number(d.steamAppID) : null;
     const gameId = (appId && byApp.get(appId)) || byCsGame.get(csId) ||

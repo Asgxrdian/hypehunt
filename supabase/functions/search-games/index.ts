@@ -7,6 +7,7 @@
 // with no cover are left out of results (they stay in the catalog and
 // show up again by themselves once they get a picture).
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { BLOCKED_TITLE } from "../_shared/adult.ts";
 
 const RAWG = "https://api.rawg.io/api";
 const UA = { "User-Agent": "HyperHunt/0.7 (search)" };
@@ -23,7 +24,7 @@ const BLOCKED_TAGS = new Set([
   "nsfw", "sexual-content", "hentai", "porn", "pornographic", "erotic",
   "adult", "nudity", "eroge",
 ]);
-const BLOCKED_TITLE = /\b(sex|sexual|porn|hentai|nsfw|xxx|ecchi|erotic|futa)\b/i;
+// Shared list (now includes `taboo`) — see ../_shared/adult.ts.
 
 function json(x: unknown, status = 200): Response {
   return new Response(JSON.stringify(x), { status, headers: { "Content-Type": "application/json" } });
