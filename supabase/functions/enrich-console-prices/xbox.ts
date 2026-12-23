@@ -93,9 +93,24 @@ function bigIdOf(suggest: any): string | null {
 // confident AND carries an extractable ProductId.
 // deno-lint-ignore no-explicit-any
 export function pickXboxProductId(suggestJson: any, title: string): string | null {
-  const sets = Array.isArray(suggestJson?.ResultSets) ? suggestJson.ResultSets : [];
   // deno-lint-ignore no-explicit-any
   const candidates: { title: string; id: string }[] = [];
+  // MEASURED live shape (2026-12-23, GTA VI probe): Results[].Products[]
+  // with direct ProductId / Type / Title. Type "Game" only — "Durable"
+  // is DLC/upgrade content and must never price the base game.
+  const results = Array.isArray(suggestJson?.Results) ? suggestJson.Results : [];
+  for (const r of results) {
+    const prods = Array.isArray(r?.Products) ? r.Products : [];
+    for (const p of prods) {
+      const type = p?.Type == null ? null : String(p.Type).toLowerCase();
+      if (type !== null && type !== "game") continue;
+      const t = String(p?.Title ?? "");
+      const id = String(p?.ProductId ?? "").trim().toUpperCase();
+      if (t && BIG_ID.test(id)) candidates.push({ title: t, id });
+    }
+  }
+  // Community-documented ResultSets/Suggests shape kept as a fallback.
+  const sets = Array.isArray(suggestJson?.ResultSets) ? suggestJson.ResultSets : [];
   for (const rs of sets) {
     const suggests = Array.isArray(rs?.Suggests) ? rs.Suggests : [];
     for (const s of suggests) {

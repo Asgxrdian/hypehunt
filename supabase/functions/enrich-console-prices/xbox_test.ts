@@ -113,6 +113,23 @@ test("malformed or empty responses return null, never throw", () => {
 });
 
 // ---------- pickXboxProductId ----------
+// The REAL measured shape (live probe 2026-12-23: GTA VI, verbatim
+// structure): Results[].Products[] with direct ProductId/Type/Title.
+test("MEASURED shape: GTA VI exact match wins over Ultimate Edition; Durable DLC ignored", () => {
+  const real = {
+    Results: [
+      { ProductFamilyName: "Games", Products: [{ ProductId: "9NP019G7NZXT", Type: "Game", Title: "Grand Theft Auto VI" }] },
+      { ProductFamilyName: "Games", Products: [{ ProductId: "9PN8DW2WTFF8", Type: "Game", Title: "Grand Theft Auto VI: Ultimate Edition" }] },
+      { ProductFamilyName: "Games", Products: [{ ProductId: "9PN4LLBR8RCH", Type: "Durable", Title: "Grand Theft Auto VI: Ultimate Edition Upgrade" }] },
+    ],
+  };
+  assert.equal(pickXboxProductId(real, "Grand Theft Auto VI"), "9NP019G7NZXT");
+  // ...and Vice City still can't match VI even in this shape.
+  assert.equal(pickXboxProductId({
+    Results: [{ Products: [{ ProductId: "9WRONGID0001", Type: "Game", Title: "Grand Theft Auto: Vice City" }] }],
+  }, "Grand Theft Auto VI"), null);
+});
+
 function suggests(items: unknown[]) {
   return { ResultSets: [{ Suggests: items }] };
 }
