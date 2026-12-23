@@ -89,6 +89,26 @@ Write-Host "Fetching packages..."
 if ($LASTEXITCODE -ne 0) { throw "flutter pub get failed - run it by hand in app\ to see why." }
 
 $have = (& $Adb devices) | Select-String -Pattern "device$" | Where-Object { $_ -notmatch "List of devices" }
+
+# A leftover emulator (booted by Android Studio or an older run) never
+# got our -dns-server fix, so the app shows "Something went wrong" while
+# Chrome (own DNS) works. Detect broken DNS on a RUNNING emulator and
+# reboot it with the fix. Physical devices are never touched.
+if ($have) {
+  $emuSerial = ((& $Adb devices) | Where-Object { $_ -match "^emulator-\d+\s+device$" } |
+    Select-Object -First 1)
+  if ($emuSerial) {
+    $emuSerial = ($emuSerial -split "\s+")[0]
+    $pingOut = (& $Adb -s $emuSerial shell "ping -c 1 -w 4 supabase.co" 2>&1) | Out-String
+    if ($pingOut -match "bad address|unknown host|Name or service not known") {
+      Write-Host "Running emulator has broken DNS - rebooting it with fixed DNS..."
+      & $Adb -s $emuSerial emu kill 2>$null | Out-Null
+      Start-Sleep -Seconds 6
+      $have = $null  # fall through to the boot-with-DNS path below
+    }
+  }
+}
+
 if (-not $have) {
   # The SDK's own emulator.exe lists AVDs as plain text (the console
   # encoding mangles `flutter emulators`' bullet characters).
