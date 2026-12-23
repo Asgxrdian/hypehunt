@@ -157,4 +157,33 @@ await run("fallback: confirmedNotFree clears a stale FREE", {
   },
 });
 
-console.log("\n6 integration scenarios passed");
+// S7 — v9 gate in the storesearch path: a final of 0 with is_free=false
+// never becomes FREE; is_free=true still does.
+await run("storesearch final=0 goes through the is_free gate", {
+  game: { ...base, id: "g7", title: "Zero Final Game", cheapshark_game_id: null, steam_app_id: null },
+  routes: [
+    [`${CS}/games?title=Zero%20Final%20Game`, []],
+    [`${STEAM}/storesearch/?term=Zero%20Final%20Game`, { items: [{ id: 950, name: "Zero Final Game", price: { currency: "USD", final: 0 } }] }],
+    appdetails(950, { is_free: false, release_date: { coming_soon: false, date: "Jan 1, 2026" } }),
+  ],
+  expect: ({ patch, upserts }) => {
+    assert.ok(patch.best_price === undefined || patch.best_price === null,
+      `no $0 without is_free: got ${patch.best_price}`);
+    assert.equal(upserts.length, 0, "no $0 price row may be written");
+  },
+});
+
+await run("storesearch final=0 with is_free=true is honest FREE", {
+  game: { ...base, id: "g8", title: "Free Final Game", cheapshark_game_id: null, steam_app_id: null },
+  routes: [
+    [`${CS}/games?title=Free%20Final%20Game`, []],
+    [`${STEAM}/storesearch/?term=Free%20Final%20Game`, { items: [{ id: 951, name: "Free Final Game", price: { currency: "USD", final: 0 } }] }],
+    appdetails(951, { is_free: true, release_date: { coming_soon: false, date: "Jan 1, 2026" } }),
+  ],
+  expect: ({ patch, upserts }) => {
+    assert.equal(patch.best_price, 0);
+    assert.equal(upserts[0]?.amount, 0);
+  },
+});
+
+console.log("\n8 integration scenarios passed");

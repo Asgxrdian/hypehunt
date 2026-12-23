@@ -2,7 +2,7 @@
 // "paid game shown as FREE" bug class (founder rule: free only when
 // the store itself says free; CheapShark data can never assert free).
 // Run with no installs:
-//   node --experimental-strip-types supabase/functions/enrich-prices/csprice_test.ts
+//   node --experimental-strip-types supabase/functions/_shared/csprice_test.ts
 import assert from "node:assert/strict";
 import { csCheapest, csPrice } from "./csprice.ts";
 

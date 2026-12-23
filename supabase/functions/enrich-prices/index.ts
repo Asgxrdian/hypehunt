@@ -29,11 +29,11 @@
 // ("too many requests"), so any game with a known Steam id now also gets
 // its price straight from its Steam store page (one request that returns
 // price, free flag and release date together).
-// v14 (NOT yet deployed): CheapShark prices parsed strictly (./csprice.ts)
+// v14 (NOT yet deployed): CheapShark prices parsed strictly (../_shared/csprice.ts)
 // — a missing/"0.00"/junk CheapShark price can no longer mint a bogus
 // FREE or NaN-poison the resolver; free stays Steam-is_free-only.
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { csCheapest, csPrice } from "./csprice.ts";
+import { csCheapest, csPrice } from "../_shared/csprice.ts";
 
 const CS = "https://www.cheapshark.com/api/1.0";
 const UA = { "User-Agent": "HyperHunt/0.5 (price enrichment)" };
@@ -255,8 +255,11 @@ async function priceUS(supabase: any, t: any): Promise<boolean> {
       const hit = await steamSearch(t.title, "US");
       if (hit) {
         if (!appId && Number(hit.id) > 0) appId = Number(hit.id);
-        if (hit.price?.final != null) price = Number(hit.price.final) / 100;
-        else if (hit.price == null && hit.unpurchaseable !== true) {
+        // v9 rule everywhere: a storesearch final of 0 is not a price —
+        // only Steam's is_free may say FREE, so 0 goes through that gate.
+        const fin = Number(hit.price?.final);
+        if (Number.isFinite(fin) && fin > 0) price = fin / 100;
+        else if ((hit.price == null || fin === 0) && hit.unpurchaseable !== true) {
           details = await steamDetails(Number(hit.id) > 0 ? Number(hit.id) : appId);
           if (details?.isFree === true) price = 0;
           else if (details && details.isFree === false) confirmedNotFree = true;
@@ -306,10 +309,12 @@ async function priceRegion(supabase: any, t: any, region: string): Promise<boole
   }
   let amount: number | null = null;
   let currency = "USD";
-  if (hit.price?.final != null) {
-    amount = Number(hit.price.final) / 100;
+  // Same v9 gate as priceUS: a final of 0 is only FREE via is_free.
+  const fin = Number(hit.price?.final);
+  if (Number.isFinite(fin) && fin > 0) {
+    amount = fin / 100;
     currency = String(hit.price.currency ?? "USD");
-  } else if (hit.price == null && hit.unpurchaseable !== true) {
+  } else if ((hit.price == null || fin === 0) && hit.unpurchaseable !== true) {
     const d = await steamDetails(appId);
     if (d?.isFree === true) amount = 0;
     else if (d && d.isFree === false) {

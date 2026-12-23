@@ -9,7 +9,10 @@
 // game_prices row when the best_price cache is empty.
 // v9 (2026-12-20): "no price on Steam" is TBA, never $0 — free only when
 // Steam's appdetails says is_free.
+// v10 (NOT yet deployed): strict shared CheapShark price parse, the
+// storesearch final=0 is_free gate, and '' covers respected as hides.
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { csPrice } from "../_shared/csprice.ts";
 
 const RAWG = "https://api.rawg.io/api";
 const CS = "https://www.cheapshark.com/api/1.0";
@@ -254,11 +257,16 @@ Deno.serve(async (req: Request) => {
         if (r.ok) hit = pickMatch(((await r.json()) ?? []) as any[], game.title, (x) => String(x.external ?? ""));
       }
       let usPrice: number | null = null;
-      if (hit?.cheapest != null) usPrice = Number(hit.cheapest);
+      // Strict CheapShark parse (shared rule): ''/'0.00'/junk is null,
+      // never $0 FREE and never a NaN that skips the Steam fallback.
+      if (hit) usPrice = csPrice(hit.cheapest);
       if (usPrice == null) {
         const sHit = await steamSearch(game.title, "US");
-        if (sHit?.price?.final != null) usPrice = Number(sHit.price.final) / 100;
-        else if (sHit && sHit.price == null && sHit.unpurchaseable !== true) {
+        // v9 rule: a storesearch final of 0 is NOT a price — only
+        // Steam's is_free may say FREE, so a 0 goes through that gate.
+        const fin = Number(sHit?.price?.final);
+        if (Number.isFinite(fin) && fin > 0) usPrice = fin / 100;
+        else if (sHit && (sHit.price == null || fin === 0) && sHit.unpurchaseable !== true) {
           if (await steamIsFree(Number(sHit.id) > 0 ? Number(sHit.id) : null) === true) usPrice = 0;
         }
         if (sHit && !game.steam_app_id && Number(sHit.id) > 0) game.steam_app_id = Number(sHit.id);
@@ -295,9 +303,11 @@ Deno.serve(async (req: Request) => {
       if (!fresh) {
         let price: { amount: number; currency: string } | null = null;
         const sHit = await steamSearch(game.title, region);
-        if (sHit?.price?.final != null) {
-          price = { amount: Number(sHit.price.final) / 100, currency: String(sHit.price.currency ?? "USD") };
-        } else if (sHit && sHit.price == null && sHit.unpurchaseable !== true) {
+        // Same v9 gate as the US block: 0 is only FREE via is_free.
+        const fin = Number(sHit?.price?.final);
+        if (Number.isFinite(fin) && fin > 0) {
+          price = { amount: fin / 100, currency: String(sHit.price.currency ?? "USD") };
+        } else if (sHit && (sHit.price == null || fin === 0) && sHit.unpurchaseable !== true) {
           if (await steamIsFree(Number(sHit.id) > 0 ? Number(sHit.id) : null) === true) {
             price = { amount: 0, currency: "USD" };
           }
@@ -328,7 +338,11 @@ Deno.serve(async (req: Request) => {
       patch.store_links = links;
       if (!(game.platforms?.length)) patch.platforms = ["pc"];
     }
-    if (game.steam_app_id && !game.cover_url) {
+    // cover_hide_semantics: '' means verify-covers DELIBERATELY hid this
+    // cover (no working art exists anywhere) — respect it. Only a NULL
+    // cover (accidental wipe) gets the visible-beats-hidden Steam
+    // fallback, same rule as the prefer_real_cover trigger.
+    if (game.steam_app_id && game.cover_url == null) {
       patch.cover_url =
         `https://cdn.cloudflare.steamstatic.com/steam/apps/${game.steam_app_id}/header.jpg`;
     }
