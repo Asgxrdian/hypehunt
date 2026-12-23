@@ -1,4 +1,4 @@
-// open-deal v1 — the "Get deal" button hits this instead of a stored
+// open-deal v2 (NOT yet deployed; live is v1) — the "Get deal" button hits this instead of a stored
 // CheapShark redirect. CheapShark deal ids rotate whenever a price
 // changes, so a stored link can strand the user on cheapshark.com.
 // This resolves the game's CURRENT deal at tap time and 302s to it:
@@ -35,10 +35,16 @@ Deno.serve(async (req: Request) => {
       const r = await fetch(`https://www.cheapshark.com/api/1.0/games?id=${Number(game.cheapshark_game_id)}`, { headers: UA });
       if (r.ok) {
         const b = await r.json();
+        // CheapShark serves prices as strings, and Number('')/Number(null)
+        // are 0 — a deal row with a MISSING price must never pose as a
+        // $0 deal and outrank the real cheapest one. Only plain decimal
+        // prices count; a genuine "0.00" (100%-off giveaway) stays, as
+        // routing the user to it is exactly right.
         // deno-lint-ignore no-explicit-any
         const live = ((b?.deals ?? []) as any[])
-          .map((d) => ({ dealID: String(d?.dealID ?? ""), storeID: Number(d?.storeID), price: Number(d?.price) }))
-          .filter((d) => d.dealID && !Number.isNaN(d.price));
+          .map((d) => ({ dealID: String(d?.dealID ?? ""), storeID: Number(d?.storeID), raw: String(d?.price ?? "").trim() }))
+          .filter((d) => d.dealID && /^\d+(\.\d+)?$/.test(d.raw))
+          .map((d) => ({ dealID: d.dealID, storeID: d.storeID, price: Number(d.raw) }));
         const same = live.filter((d) => d.storeID === wantStore).sort((a, b2) => a.price - b2.price)[0];
         const any = live.sort((a, b2) => a.price - b2.price)[0];
         const pick = same ?? any;
