@@ -14,7 +14,9 @@
 // "accidental wipe" signal that the keep-cover trigger restores.
 // Tracked in source_checks (source 'cover'). Cron: hourly.
 // Turn off: select cron.unschedule('verify-covers');
+// v5 (NOT yet deployed): hardened liveness — see ./liveness.ts.
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { imageAlive } from "./liveness.ts";
 
 const UA = { "User-Agent": "HyperHunt/0.8 (cover verify)" };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -22,13 +24,11 @@ function json(x: unknown, status = 200): Response {
   return new Response(JSON.stringify(x), { status, headers: { "Content-Type": "application/json" } });
 }
 
-async function alive(url: string): Promise<boolean> {
-  try {
-    let r = await fetch(url, { method: "HEAD", headers: UA, redirect: "follow" });
-    if (r.status === 405) r = await fetch(url, { headers: UA, redirect: "follow" });
-    return r.ok;
-  } catch (_) { return false; }
-}
+// v5: liveness moved to ./liveness.ts and hardened — a 200 that isn't
+// an image (CDN soft-404 HTML page, redirect to an error page) now
+// counts as DEAD. This closes the Nightwire class: the verifier can no
+// longer re-bless a dead cover because the CDN answered 200-with-HTML.
+const alive = (url: string) => imageAlive(url, fetch, UA);
 
 async function steamHeaderImage(appId: number): Promise<string | null> {
   try {
